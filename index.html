@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2038">
+<title>Stop and Go</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d4002a'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#0d2038;--mute:#5b6b80;--line:#d5dce6;--stop:#d4002a;--go:#12803c;--warn:#f2b705;--field:#f7f9fc}
+@media (prefers-color-scheme:dark){:root{--bg:#08121f;--panel:#101d30;--ink:#eaf0f8;--mute:#93a3b8;--line:#243752;--field:#0b1626}}
+*{box-sizing:border-box}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+main{max-width:520px;margin:0 auto;padding:12px 14px 40px}
+h1{font:800 30px/1 "Arial Narrow",Arial,sans-serif;margin:8px 0 2px}
+h2{font-size:16px;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;flex-wrap:wrap}
+.row+.row{border-top:1px solid var(--line)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--field);border:1px solid var(--line);color:var(--mute)}
+.tag.ok{color:var(--go);border-color:var(--go)}
+button,select{font:inherit}
+.btn{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink);min-height:44px}
+label{display:block;font-weight:600;margin:8px 0 4px}
+.sw{display:flex;gap:10px;align-items:center;font-weight:600;margin-top:10px}
+.sw input{width:22px;height:22px}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.zone{text-align:center;padding:6px 0 2px}
+#stop{width:200px;height:200px;border-radius:50%;border:10px solid #fff;background:var(--stop);color:#fff;font:800 52px/1 "Arial Narrow",Arial,sans-serif;box-shadow:0 0 0 4px var(--stop);position:relative;overflow:hidden;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#stop[disabled]{background:#8a94a3;box-shadow:0 0 0 4px #8a94a3;cursor:not-allowed}
+#fill{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(0,0,0,.35)}
+#stop span{position:relative}
+.hint{font-size:13px;color:var(--mute)}
+#ov{position:fixed;inset:0;background:var(--stop);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));gap:8px;z-index:20}
+#ov.on{display:flex;animation:bl 1s steps(2) 8}
+#ov.go{background:var(--go);animation:none}
+@keyframes bl{50%{background:#8f001c}}
+@media (prefers-reduced-motion:reduce){#ov.on{animation:none}}
+#ov .big{font:800 88px/.9 "Arial Narrow",Arial,sans-serif}
+#ov .nm{font-size:28px;font-weight:700}
+#ov .btn{background:#fff;color:#111;font-size:18px;min-width:220px;margin-top:6px}
+#ov .btn.go{background:var(--go);color:#fff;border:2px solid #fff}
+#log div{font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}
+pre{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font-size:12px;line-height:1.4}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Stop and Go</h1>
+  <p class="sub" id="who">Non connecté</p>
+
+  <section class="card" aria-labelledby="h-conn">
+    <h2 id="h-conn">Connexions aux applications Compagnon</h2>
+    <p class="hint" style="margin:0 0 6px">Stop and Go demande l’autorisation de lire votre nom, votre rôle et vos chantiers (ligne, PK, zone). Vous validez dans l’application Compagnon.</p>
+    <div id="apps"></div>
+    <div class="row"><span class="hint">Pas encore branché ?</span><button class="btn" id="demo">Charger des chantiers d’exemple</button></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-alert">
+    <h2 id="h-alert">Envoyer un arrêt de chantier</h2>
+    <label for="chan">Chantier</label>
+    <select id="chan"></select>
+    <div class="hint" id="pk"></div>
+    <label for="motif">Motif (optionnel)</label>
+    <select id="motif"><option value="">Aucun motif</option><option>Danger imminent</option><option>Circulation ferroviaire</option><option>Accident de personne</option><option>Engin hors contrôle</option></select>
+    <div class="sw"><input type="checkbox" id="sms"><label for="sms" style="margin:0">Ajouter un SMS aux agents du chantier</label></div>
+    <div class="zone"><button id="stop" disabled aria-label="Maintenir 1 seconde pour envoyer l’arrêt"><i id="fill"></i><span>STOP</span></button>
+    <div class="hint" id="hold">Connectez-vous pour activer le bouton.</div></div>
+  </section>
+
+  <section class="card"><h2>Journal</h2><div id="log"></div></section>
+
+  <details class="card">
+    <summary>Protocole à ajouter dans les applications Compagnon</summary>
+    <p class="hint">Ce bloc est à copier dans chaque application Compagnon. Elle ne répond qu’aux adresses de sa liste blanche et après accord de l’utilisateur.</p>
+    <pre id="snip"></pre>
+  </details>
+</main>
+
+<div id="ov" role="alertdialog" aria-modal="true" aria-live="assertive"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ====== CONFIGURATION : à adapter ====== */
+var CFG={
+  RELAY_URL:'',            // ex. 'wss://mon-service.exemple/stopandgo' (service temps réel, sinon alertes locales à l’appareil)
+  TTL_H:12,                // durée de validité d’une autorisation
+  APPS:{
+    rptx:{label:'Compagnon RPTX',url:'https://bubule83.github.io/compagnon-rptx/'},
+    chantier:{label:'Compagnon Chantier',url:'https://bubule83.github.io/compagnon-chantier/'}
+  }
+};
+/* ======================================= */
+
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function hhmm(d){return (d||new Date()).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
+function pkfmt(n){return (Number(n)/1000).toFixed(3).replace('.',',')}
+var store={
+  get:function(k,s){try{return JSON.parse((s?sessionStorage:localStorage).getItem(k))}catch(e){return null}},
+  set:function(k,v,s){try{(s?sessionStorage:localStorage).setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+var origins={};Object.keys(CFG.APPS).forEach(function(k){try{origins[new URL(CFG.APPS[k].url).origin]=k}catch(e){}});
+var grants=store.get('sg_grants')||{};
+var cur=null,logs=[],selId=null;
+
+/* ---------- Journal ---------- */
+function log(t){logs.unshift(hhmm()+' – '+t);logs=logs.slice(0,30);$('log').innerHTML=logs.map(function(l){return '<div>'+esc(l)+'</div>'}).join('')}
+
+/* ---------- Autorisations ---------- */
+function purge(){var lim=Date.now()-CFG.TTL_H*3600e3,ch=false;Object.keys(grants).forEach(function(k){if(!(grants[k].ts>lim)){delete grants[k];ch=true}});if(ch)store.set('sg_grants',grants)}
+function agent(){var k=Object.keys(grants);return k.length?grants[k[0]].agent:null}
+function chantiers(){var out=[];Object.keys(grants).forEach(function(k){(grants[k].chantiers||[]).forEach(function(c){out.push(c)})});return out}
+function canGo(){return Object.keys(grants).some(function(k){var r=(grants[k].agent.role||'').toLowerCase();return r==='rptx'||r==='chef'||r==='admin'})}
+
+function request(app){
+  var nonce=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  var p=store.get('sg_pending',true)||{};p[nonce]=app;store.set('sg_pending',p,true);
+  var u=CFG.APPS[app].url+'?sg=request&sg_nonce='+nonce+'&sg_origin='+encodeURIComponent(location.origin)+'&sg_return='+encodeURIComponent(location.origin+location.pathname)+'&sg_scope=agent,chantiers';
+  log('Demande d’autorisation envoyée à '+CFG.APPS[app].label);
+  var w=window.open(u,'sg_'+app,'width=420,height=640');
+  if(!w)location.href=u;
+}
+function accept(d,fromOrigin){
+  if(!d||d.type!=='SG_GRANT'||d.v!==1)return;
+  var p=store.get('sg_pending',true)||{};
+  if(!d.nonce||!p[d.nonce]||p[d.nonce]!==d.app||!CFG.APPS[d.app]){log('Réponse ignorée (nonce ou application inconnue)');return}
+  if(fromOrigin&&origins[fromOrigin]!==d.app){log('Réponse ignorée (origine non autorisée)');return}
+  if(!d.agent||typeof d.agent.nom!=='string'||!Array.isArray(d.chantiers))return;
+  delete p[d.nonce];store.set('sg_pending',p,true);
+  grants[d.app]={ts:Date.now(),agent:{id:String(d.agent.id||''),nom:d.agent.nom.slice(0,80),role:String(d.agent.role||'').slice(0,30)},
+    chantiers:d.chantiers.slice(0,200).map(function(c){return{id:String(c.id),nom:String(c.nom||c.id).slice(0,100),ligne:String(c.ligne||''),pk_debut:Number(c.pk_debut),pk_fin:Number(c.pk_fin),zone:String(c.zone||'')}}).filter(function(c){return isFinite(c.pk_debut)&&isFinite(c.pk_fin)})};
+  store.set('sg_grants',grants);log('Autorisation accordée par '+CFG.APPS[d.app].label+' ('+grants[d.app].chantiers.length+' chantiers)');renderAll();
+}
+function revoke(app){delete grants[app];store.set('sg_grants',grants);log('Accès à '+(CFG.APPS[app]?CFG.APPS[app].label:app)+' retiré');renderAll()}
+
+window.addEventListener('message',function(e){if(origins[e.origin]){accept(e.data,e.origin)}});
+// retour par adresse (si la fenêtre d’origine est perdue)
+(function(){var h=location.hash;if(h.indexOf('#sg_grant=')===0){try{var d=JSON.parse(decodeURIComponent(escape(atob(h.slice(10)))));history.replaceState(null,'',location.pathname);accept(d,null)}catch(e){log('Retour illisible')}}})();
+
+$('demo').addEventListener('click',function(){
+  grants.demo={ts:Date.now(),agent:{id:'demo',nom:'Karim Benali',role:'rptx'},chantiers:[
+    {id:'D1',nom:'Marseille St-Charles – Voies 4 à 7',ligne:'Exemple',pk_debut:2100,pk_fin:4800,zone:'Voies 4 à 7'},
+    {id:'D2',nom:'Aubagne – PN 14',ligne:'Exemple',pk_debut:12400,pk_fin:12900,zone:'Passage à niveau'}]};
+  store.set('sg_grants',grants);log('Données d’exemple chargées');renderAll();
+});
+
+/* ---------- Affichage ---------- */
+function renderApps(){
+  var h='';Object.keys(CFG.APPS).forEach(function(k){var g=grants[k];
+    h+='<div class="row"><div><b>'+esc(CFG.APPS[k].label)+'</b><div class="hint">'+(g?esc(g.agent.nom)+' · '+g.chantiers.length+' chantier(s)':'Non autorisé')+'</div></div><div>'+(g?'<span class="tag ok">Autorisé</span> <button class="btn" data-rev="'+k+'">Retirer</button>':'<button class="btn pri" data-req="'+k+'">Autoriser</button>')+'</div></div>'});
+  if(grants.demo)h+='<div class="row"><div><b>Données d’exemple</b></div><div><span class="tag">Démo</span> <button class="btn" data-rev="demo">Retirer</button></div></div>';
+  $('apps').innerHTML=h;
+}
+function renderChan(){
+  var list=chantiers(),sel=$('chan');
+  sel.innerHTML=list.length?list.map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.nom)+'</option>'}).join(''):'<option value="">Aucun chantier</option>';
+  if(selId&&list.some(function(c){return c.id===selId}))sel.value=selId;
+  selId=sel.value;showPk();
+}
+function find(id){var l=chantiers();for(var i=0;i<l.length;i++)if(l[i].id===id)return l[i];return null}
+function showPk(){var c=find($('chan').value);$('pk').textContent=c?(c.ligne?'Ligne '+c.ligne+' · ':'')+'PK '+pkfmt(c.pk_debut)+' → '+pkfmt(c.pk_fin)+(c.zone?' · '+c.zone:''):''}
+function renderAll(){purge();var a=agent();$('who').textContent=a?a.nom+(a.role?' · '+a.role:''):'Non connecté';renderApps();renderChan();
+  var ok=!!find($('chan').value);$('stop').disabled=!ok;$('hold').textContent=ok?'Maintenir 1 seconde':'Autorisez Compagnon (ou chargez l’exemple) pour activer le bouton.'}
+$('chan').addEventListener('change',function(){selId=this.value;showPk()});
+$('apps').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.dataset.req)request(b.dataset.req);if(b.dataset.rev)revoke(b.dataset.rev)});
+
+/* ---------- Transport (même appareil + service temps réel optionnel) ---------- */
+var bc=null;try{bc=new BroadcastChannel('stopandgo');bc.onmessage=function(e){onMsg(e.data)}}catch(e){}
+var ws=null;
+function openWs(){if(!CFG.RELAY_URL)return;try{ws=new WebSocket(CFG.RELAY_URL);ws.onmessage=function(e){try{onMsg(JSON.parse(e.data))}catch(x){}};ws.onclose=function(){setTimeout(openWs,5000)}}catch(e){}}
+openWs();
+function send(m){if(bc)bc.postMessage(m);if(ws&&ws.readyState===1)ws.send(JSON.stringify(m))}
+
+/* ---------- Alertes ---------- */
+function beep(){try{var C=new(window.AudioContext||window.webkitAudioContext)(),o=C.createOscillator(),g=C.createGain();o.frequency.value=880;o.connect(g);g.connect(C.destination);g.gain.value=.2;o.start();setTimeout(function(){o.stop();C.close()},700)}catch(e){}}
+function vib(){try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400])}catch(e){}}
+
+function fire(){
+  var c=find($('chan').value),a=agent();if(!c||!a)return;
+  var m={t:'STOP',id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),nom:a.nom,agentId:a.id,chantier:c,motif:$('motif').value,sms:$('sms').checked,ts:Date.now()};
+  cur={m:m,mine:true,acks:0};send(m);vib();beep();
+  log('STOP envoyé – '+c.nom+(m.sms?' (SMS demandé)':''));showOv();
+}
+function onMsg(m){
+  if(!m||typeof m.t!=='string')return;
+  if(m.t==='STOP'){
+    if(!m.chantier||!find(String(m.chantier.id))){log('Alerte hors de vos chantiers ignorée');return}
+    cur={m:m,mine:false,acks:0,acked:false};vib();beep();log('STOP reçu de '+m.nom+' – '+m.chantier.nom);showOv();
+  }else if(m.t==='ACK'&&cur&&cur.m.id===m.id){cur.acks++;log(m.nom+' a pris en compte l’arrêt');showOv()}
+  else if(m.t==='GO'&&cur&&cur.m.id===m.id){log('GO : reprise autorisée par '+m.nom);cur=null;showGo(m.nom)}
+}
+function showOv(){
+  var ov=$('ov');if(!cur){ov.className='';return}
+  var m=cur.m,c=m.chantier,h='<div class="big">STOP</div><div class="nm">'+esc(m.nom)+'</div><div>demande l’arrêt du chantier</div><div><b>'+esc(c.nom)+'</b></div><div>'+(c.ligne?'Ligne '+esc(c.ligne)+' · ':'')+'PK '+pkfmt(c.pk_debut)+' → '+pkfmt(c.pk_fin)+'</div>'+(m.motif?'<div>'+esc(m.motif)+'</div>':'')+'<div>'+hhmm(new Date(m.ts))+(m.sms?' · SMS envoyé':'')+'</div>';
+  if(cur.mine)h+='<div style="margin-top:8px">'+cur.acks+' prise(s) en compte</div>';
+  else h+=cur.acked?'<div style="margin-top:8px;font-weight:700">Pris en compte ✔</div>':'<button class="btn" id="ack">J’ai bien reçu l’arrêt</button>';
+  if(cur.mine||canGo())h+='<button class="btn go" id="gob">GO – reprise du chantier</button>';
+  ov.className='on';ov.innerHTML=h;
+}
+function showGo(nom){var ov=$('ov');ov.className='on go';ov.innerHTML='<div class="big">GO</div><div class="nm">Reprise autorisée</div><div>par '+esc(nom)+'</div><button class="btn" id="close">Fermer</button>'}
+$('ov').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.id==='ack'&&cur){cur.acked=true;send({t:'ACK',id:cur.m.id,nom:(agent()||{}).nom||'Agent',ts:Date.now()});log('Réception confirmée');showOv()}
+  if(b.id==='gob'&&cur){var n=(agent()||{}).nom||'Agent';send({t:'GO',id:cur.m.id,nom:n,ts:Date.now()});log('GO envoyé');cur=null;showGo(n)}
+  if(b.id==='close')$('ov').className='';
+});
+
+/* ---------- Bouton STOP : appui maintenu 1 s ---------- */
+(function(){var st=$('stop'),f=$('fill'),t=null;
+  function start(e){if(st.disabled||t)return;if(e.cancelable)e.preventDefault();f.style.transition='height 1s linear';f.style.height='100%';t=setTimeout(function(){t=null;stop0();fire()},1000)}
+  function stop0(){if(t){clearTimeout(t);t=null}f.style.transition='none';f.style.height='0'}
+  st.addEventListener('pointerdown',start);['pointerup','pointerleave','pointercancel'].forEach(function(n){st.addEventListener(n,stop0)});
+  st.addEventListener('keydown',function(e){if((e.key===' '||e.key==='Enter')&&!e.repeat)start(e)});st.addEventListener('keyup',stop0);
+  st.addEventListener('contextmenu',function(e){e.preventDefault()});
+})();
+
+/* ---------- Extrait à copier dans Compagnon ---------- */
+$('snip').textContent=[
+'// À coller dans Compagnon RPTX / Chantier, au démarrage',
+'var SG_ORIGINS=["https://bubule83.github.io"]; // adresses Stop and Go autorisées',
+'var q=new URLSearchParams(location.search);',
+'if(q.get("sg")==="request"){',
+'  var o=q.get("sg_origin"),nonce=q.get("sg_nonce"),back=q.get("sg_return");',
+'  if(SG_ORIGINS.indexOf(o)>-1 && confirm("Stop and Go demande votre nom, rôle et chantiers (ligne, PK, zone). Autoriser ?")){',
+'    var data={type:"SG_GRANT",v:1,nonce:nonce,app:"rptx", // ou "chantier"',
+'      agent:{id:USER.id,nom:USER.nom,role:USER.role},       // role : "rptx", "chef", "agent"',
+'      chantiers:MES_CHANTIERS.map(function(c){return{id:c.id,nom:c.nom,ligne:c.ligne,pk_debut:c.pkDebut,pk_fin:c.pkFin,zone:c.zone}})};',
+'    // pk_debut et pk_fin en mètres (2,100 km = 2100)',
+'    if(window.opener){window.opener.postMessage(data,o);window.close();}',
+'    else location.href=back+"#sg_grant="+btoa(unescape(encodeURIComponent(JSON.stringify(data))));',
+'  } else if(window.opener){window.close();}',
+'}'
+].join('\n');
+
+renderAll();log('Application prête');
+})();
+</script>
+</body>
+</html>
